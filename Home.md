@@ -19,3 +19,16 @@ By OTP | Mandatory | Mandatory |  
 New vs Returning Patients | Mandatory | Mandatory
 
 </center></div>
+
+
+## Using Aadhaar OTP
+
+## Create ABHA Address
+
+## Download ABHA Card
+
+## Scan Health Facility QR
+
+## By OTP
+
+## New vs Returning Patients
