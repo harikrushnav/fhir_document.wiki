@@ -158,6 +158,212 @@ You now have an ABHA number created using Aadhaar OTP.
 # Create ABHA Address
 
 
+## Prerequisites
+- Valid ABHA Number
+- Mobile number linked with ABHA account
+- API authentication credentials
+
+## API Flow
+
+### Step 1: Generate Session Token
+```
+POST https://dev.abdm.gov.in/api/hiecm/gateway/v3/sessions
+```
+
+**Headers:**
+* `REQUEST-ID`: Unique UUID
+* `TIMESTAMP`: ISO 8601 format
+* `X-CM-ID`: `sbx` or `abdm` (based on environment)
+
+**Body:**
+```json
+{
+  "clientId": "{{ClientId}}",
+  "clientSecret": "{{ClientSecret}}",
+  "grantType": "client_credentials"
+}
+```
+
+**Response:** Returns `accessToken`.
+
+### Step 2: Check ABHA Address Availability
+```
+GET https://dev.abdm.gov.in/api/v1/phr/search/isExist?phrAddress={{proposed_address}}
+```
+
+**Headers:**
+* `Authorization`: Bearer `{{accessToken}}`
+* `REQUEST-ID`, `TIMESTAMP`
+
+**Response:**
+```json
+{
+  "status": true/false,
+  "message": "PHR address is available" 
+}
+```
+
+### Step 3: Initiate ABHA Address Creation
+```
+POST https://dev.abdm.gov.in/api/v1/phr/registration/hid/init
+```
+
+**Headers:**
+* `Authorization`: Bearer `{{accessToken}}`
+* `REQUEST-ID`, `TIMESTAMP`
+
+**Body:**
+```json
+{
+  "healthId": "{{ABHA_Number}}",
+  "healthIdNumber": "{{ABHA_Number}}"
+}
+```
+
+**Response:**
+```json
+{
+  "txnId": "a728f282-c56f-4020-a5db-5d9b2a4c7869",
+  "status": "SUCCESS"
+}
+```
+
+### Step 4: Request OTP
+```
+POST https://dev.abdm.gov.in/api/v1/phr/registration/hid/confirm/init
+```
+
+**Headers:**
+* `Authorization`: Bearer `{{accessToken}}`
+* `REQUEST-ID`, `TIMESTAMP`
+
+**Body:**
+```json
+{
+  "txnId": "a728f282-c56f-4020-a5db-5d9b2a4c7869"
+}
+```
+
+**Response:**
+```json
+{
+  "txnId": "a728f282-c56f-4020-a5db-5d9b2a4c7869",
+  "mobileLinked": true,
+  "status": "SUCCESS"
+}
+```
+
+### Step 5: Verify OTP
+```
+POST https://dev.abdm.gov.in/api/v1/phr/registration/hid/confirm/credential
+```
+
+**Headers:**
+* `Authorization`: Bearer `{{accessToken}}`
+* `REQUEST-ID`, `TIMESTAMP`
+
+**Body:**
+```json
+{
+  "txnId": "a728f282-c56f-4020-a5db-5d9b2a4c7869",
+  "authCode": "{{OTP}}"
+}
+```
+
+**Response:**
+```json
+{
+  "txnId": "a728f282-c56f-4020-a5db-5d9b2a4c7869",
+  "status": "SUCCESS"
+}
+```
+
+### Step 6: Create ABHA Address
+```
+POST https://dev.abdm.gov.in/api/v1/phr/registration/hid/confirm/phrAddress
+```
+
+**Headers:**
+* `Authorization`: Bearer `{{accessToken}}`
+* `REQUEST-ID`, `TIMESTAMP`
+
+**Body:**
+```json
+{
+  "txnId": "a728f282-c56f-4020-a5db-5d9b2a4c7869",
+  "phrAddress": "{{proposed_address}}@abdm",
+  "password": "Xxxx@1234",
+  "scope": ["LINK_PHR_ADDRESS"]
+}
+```
+
+**Response:**
+```json
+{
+  "phrAddress": "johndoe@abdm",
+  "status": "ACTIVE",
+  "token": "eyJhbGciOiJSUzI1NiIsInR5...",
+  "refreshToken": "eyJhbGciOiJSUzI1NiIsInR5...",
+  "tokenType": "Bearer",
+  "expiresIn": 1800,
+  "status": "SUCCESS"
+}
+```
+
+### Step 7: Link ABHA Number with ABHA Address
+```
+POST https://dev.abdm.gov.in/api/v1/phr/link/hid
+```
+
+**Headers:**
+* `Authorization`: Bearer `{{accessToken}}`
+* `REQUEST-ID`, `TIMESTAMP`
+
+**Body:**
+```json
+{
+  "phrAddress": "johndoe@abdm"
+}
+```
+
+**Response:**
+```json
+{
+  "healthId": "14-XXXX-XXXX-XXXX",
+  "phrAddress": "johndoe@abdm",
+  "status": "SUCCESS"
+}
+```
+
+## Error Handling
+
+All APIs return appropriate HTTP status codes:
+- 200: Success
+- 400: Bad Request
+- 401: Unauthorized
+- 403: Forbidden
+- 404: Not Found
+- 500: Internal Server Error
+
+Standard error response format:
+```json
+{
+  "error": {
+    "code": "ERROR_CODE",
+    "message": "Detailed error message"
+  },
+  "status": "ERROR"
+}
+```
+
+## Additional Notes
+
+1. All API calls must include authentication headers
+2. ABHA Address format follows the pattern `username@abdm`
+3. Password must meet the security policy requirements
+4. OTP validity is typically 10 minutes
+5. The ABHA Address must be unique in the system
+
 # Download ABHA Card
 
 # Verification of ABHA Address by scan Health Facility QR
