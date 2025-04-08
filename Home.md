@@ -28,80 +28,136 @@ New vs Returning Patients | Mandatory | Mandatory
 
 
 
-## Creation of ABHA Number using Aadhaar OTP
-
-Reference Document : https://sandboxcms.abdm.gov.in/uploads/ABDM_ABHA_V3_AP_Is_SOP_V1_3_4891a3e4a0.pdf
-
-### Create session token
-
-Environment URLs {{base_url}}:
-
-SBX: https://abhasbx.abdm.gov.in/abha/api
-
-Prod: https://abha.abdm.gov.in/api/abha
-
-Note: Base URLs for ABHA Address verification (applicable to section 12 of this document only):
-
-SBX: https://abhasbx.abdm.gov.in/abha/api/v3/phr/web
-
-PROD: https://phr.abdm.gov.in/api/phr/web/v3
-
-1.0 Generate session token
-
-This API generates Session token using client_id and client_secret.
-
-V3 Session:
-
-https://dev.abdm.gov.in/api/hiecm/gateway/v3/sessions
-
-Method: POST
-
-V3 Request Headers: 
-
-REQUEST-ID
-TIMESTAMP
-X-CM-ID
+# Creation of ABHA Number using Aadhaar OTP
 
 
-### Create via Aadhaar OTP
+This guide outlines the step-by-step API calls required to create an ABHA number via Aadhaar OTP authentication.
 
-This API accepts encrypted Aadhaar Number and then Generates OTP for Aadhaar linked mobile
-number.
+---
 
-V3 URL: {{base_url}}/v3/enrollment/request/otp
+## 1. Generate Session Token
 
-V3 Request: POST
-
-V3 Request Headers: 
+**Endpoint:**
 ```
-REQUEST-ID
-TIMESTAMP
-X-CM-ID
+POST https://dev.abdm.gov.in/api/hiecm/gateway/v3/sessions
 ```
 
-V3 Request Body:
-```JSON
+**Headers:**
+- `REQUEST-ID`: Unique UUID
+- `TIMESTAMP`: ISO 8601 format
+- `X-CM-ID`: `sbx` or `abdm` (based on environment)
 
+**Body:**
+```json
 {
- "txnId": "",
- "scope": [
- "abha-enrol"
- ],
- "loginHint": "aadhaar",
- "loginId": "{{Aadhaar_encrypted_Output}}",
- "otpSystem": "aadhaar"
+  "clientId": "{{ClientId}}",
+  "clientSecret": "{{ClientSecret}}",
+  "grantType": "client_credentials"
 }
 ```
 
+**Response:**  
+Returns `accessToken`.
+
+---
+
+## 2. Encrypt Aadhaar Number
+
+**Public Key API:**
+```
+GET https://abhasbx.abdm.gov.in/abha/api/v3/profile/public/certificate
+```
+
+Use the received `publicKey` and the algorithm `RSA/ECB/OAEPWithSHA-1AndMGF1Padding` to encrypt the Aadhaar number. You may use an external tool such as [[DevGlan RSA Encryptor](https://www.devglan.com/online-tools/rsa-encrypt)](https://www.devglan.com/online-tools/rsa-encrypt).
+
+---
+
+## 3. Login via Aadhaar OTP
+
+**Endpoint:**
+```
+POST {{base_url}}/v3/enrollment/request/otp
+```
+
+**Headers:**
+- `Authorization`: Bearer `{{accessToken}}`
+- `REQUEST-ID`, `TIMESTAMP`
+
+**Body:**
+```json
+{
+  "txnId": "",
+  "scope": ["abha-enrol"],
+  "loginHint": "aadhaar",
+  "loginId": "{{Encrypted Aadhaar}}",
+  "otpSystem": "aadhaar"
+}
+```
+
+**Response:**  
+Returns a `txnId`.
+
+---
+
+## 4. (Optional) Resend Aadhaar OTP
+
+**Endpoint:**
+```
+POST {{base_url}}/v3/enrollment/request/otp
+```
+
+Use the same payload as the previous step.
+
+---
+
+## 5. Enrol ABHA (Submit OTP and Mobile)
+
+**Endpoint:**
+```
+POST {{base_url}}/v3/enrollment/enrol/byAadhar
+```
+
+**Headers:**
+- `Authorization`: Bearer `{{accessToken}}`
+- `REQUEST-ID`, `TIMESTAMP`
+
+**Body:**
+```json
+{
+  "authData": {
+    "authMethods": ["otp"],
+    "otp": {
+      "txnId": "{{txnId}}",
+      "otpValue": "{{Encrypted OTP}}",
+      "mobile": "{{MobileNumber}}"
+    }
+  },
+  "consent": {
+    "code": "abha-enrollment",
+    "version": "1.4"
+  }
+}
+```
+
+**Response:**
+- ABHA profile details including `ABHANumber`, `phrAddress`, and `tokens`.
+
+---
+
+## ABHA Created Successfully!
+
+You now have an ABHA number created using Aadhaar OTP.
+
+---
 
 
-## Create ABHA Address
+# Create ABHA Address
 
 
-## Download ABHA Card
+# Download ABHA Card
 
-## Verification of ABHA Address by scan Health Facility QR
+# Verification of ABHA Address by scan Health Facility QR
 
-## Verification of ABHA Address By OTP
+# Verification of ABHA Address By OTP
 
-## Verification of ABHA Address of New vs Returning Patients
+# Verification of ABHA Address of New vs Returning Patients
